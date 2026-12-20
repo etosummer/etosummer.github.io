@@ -1,0 +1,43 @@
+name: Update Summer Video
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '37 3 * * *'
+permissions:
+  contents: write
+concurrency: summer-video
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 update.py
+      - run: |
+          git add ratings.txt *.jpg *.webp
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update Summer Video catalogue'
+          git push
+  publish:
+    if: always() && !cancelled()
+    needs: refresh
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: mkdir public && cp *.jpg *.webp index.html style.css app.js ratings.txt public/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
